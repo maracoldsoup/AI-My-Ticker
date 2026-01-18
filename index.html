@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="ko" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI My Ticker 전략 기획안 v15.1 Final</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+
+        body {
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            background-color: #F8FAFC;
+        }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 500px;
+            margin: 0 auto;
+            height: 400px;
+        }
+        
+        /* 인쇄 및 PDF 장표 분할 최적화 - v15.1 업데이트 */
+        @media print {
+            header, nav, footer.print-hide { display: none !important; }
+            
+            @page {
+                size: A4 portrait;
+                margin: 0;
+            }
+
+            body { 
+                background-color: #fff !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+
+            main {
+                margin: 0 !important;
+                padding: 0 !important;
+                max-width: none !important;
+            }
+
+            section {
+                /* A4 규격에 딱 맞게 한 페이지씩 분리 */
+                page-break-before: always !important;
+                break-before: page !important;
+                height: 297mm !important; /* A4 세로 길이 고정 */
+                width: 210mm !important; /* A4 가로 길이 고정 */
+                display: flex !important;
+                flex-direction: column !important;
+                justify-content: center !important;
+                padding: 15mm 20mm !important; /* 인쇄용 안전 여백 */
+                box-sizing: border-box !important;
+                margin: 0 !important;
+                overflow: hidden !important; /* 페이지를 넘어가지 않도록 제한 */
+            }
+
+            section:first-of-type {
+                page-break-before: avoid !important;
+                break-before: avoid !important;
+            }
+
+            /* 인쇄 시 텍스트 및 카드 그림자 조정 */
+            .shadow-xl, .shadow-2xl {
+                box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1) !important;
+            }
+            
+            /* 차트 색상 유지 */
+            canvas {
+                -webkit-print-color-adjust: exact !important;
+            }
+        }
+
+        .gradient-text {
+            background: linear-gradient(135deg, #0052FF 0%, #00C49F 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'brand-primary': '#0052FF',
+                        'brand-secondary': '#00C49F',
+                        'brand-accent': '#FF6B6B',
+                        'brand-dark': '#0F172A',
+                        'brand-medium': '#475569',
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="text-brand-dark leading-relaxed text-left">
+
+    <!-- 글로벌 헤더 (화면용) -->
+    <header class="bg-white/80 backdrop-blur-md border-b border-gray-100 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <div class="bg-brand-primary p-2 rounded-xl text-white font-black text-xl shadow-lg">📈</div>
+                <h1 class="text-2xl font-black text-brand-dark tracking-tighter">AI My Ticker</h1>
+            </div>
+            <div class="flex items-center gap-6">
+                <div class="hidden md:block text-right border-r pr-6 border-gray-200">
+                    <p class="text-[10px] font-black text-brand-primary uppercase tracking-[0.2em] mb-0.5">Executive Report</p>
+                    <p class="text-xs font-bold text-brand-medium">오경진 (디지털마케팅팀)</p>
+                </div>
+                <span class="bg-brand-dark text-white text-[10px] font-black px-3 py-1.5 rounded-full uppercase tracking-widest text-center">v15.1 Final</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-6 py-20 space-y-48 print:space-y-0">
+
+        <!-- 장표 1: 핵심 전략 개요 -->
+        <section id="problem">
+            <div class="max-w-4xl mb-16 text-left">
+                <h2 class="text-sm font-black text-brand-primary uppercase tracking-[0.4em] mb-4 text-left">01. Market & Strategy</h2>
+                <h3 class="text-5xl font-extrabold text-brand-dark mb-10 leading-[1.15] tracking-tight">투자자의 시간을 사는 기술,<br><span class="gradient-text">정보 과잉의 시대</span>를 돌파하다</h3>
+                <p class="text-xl text-brand-medium font-medium max-w-2xl text-left">AI My Ticker는 단순히 정보를 전달하는 앱이 아닙니다. 개인화된 데이터와 집단지성을 결합하여 투자자의 수익을 위한 '최종 의사결정'을 돕는 비즈니스 모델입니다.</p>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+                <div class="bg-white p-10 rounded-[3rem] border border-gray-100 shadow-xl group">
+                    <div class="mb-8 transform group-hover:scale-110 transition-transform text-center"><span class="text-6xl filter drop-shadow-lg inline-block">🤯</span></div>
+                    <h4 class="text-xl font-black mb-4 text-left">정보 과잉 해결</h4>
+                    <p class="text-xs text-brand-medium font-semibold leading-relaxed text-left">수만 개의 노이즈 중 투자자의 포트폴리오에 영향을 주는 핵심 시그널만 정밀 타격하여 제공합니다.</p>
+                </div>
+                <div class="bg-white p-10 rounded-[3rem] border border-gray-100 shadow-xl group">
+                    <div class="mb-8 transform group-hover:scale-110 transition-transform text-center"><span class="text-6xl filter drop-shadow-lg inline-block">⏳</span></div>
+                    <h4 class="text-xl font-black mb-4 text-left">시간 가성비</h4>
+                    <p class="text-xs text-brand-medium font-semibold leading-relaxed text-left">AI 3줄 요약 시스템은 유저가 기사를 클릭하기 전 결론을 내리게 하며, 체류 시간의 질을 높입니다.</p>
+                </div>
+                <div class="bg-white p-10 rounded-[3rem] border border-gray-100 shadow-xl group">
+                    <div class="mb-8 transform group-hover:scale-110 transition-transform text-center"><span class="text-6xl filter drop-shadow-lg inline-block">🚀</span></div>
+                    <h4 class="text-xl font-black mb-4 text-left">활동 보상 순환</h4>
+                    <p class="text-xs text-brand-medium font-semibold leading-relaxed text-left">사용자의 모든 활동(공유, 글쓰기)을 포인트로 치환하여 프리미엄 콘텐츠 결제 퍼널로 연결합니다.</p>
+                </div>
+                <div class="bg-white p-10 rounded-[3rem] border border-gray-100 shadow-xl group">
+                    <div class="mb-8 transform group-hover:scale-110 transition-transform text-center"><span class="text-6xl filter drop-shadow-lg inline-block">💎</span></div>
+                    <h4 class="text-xl font-black mb-4 text-left">수익성 확보</h4>
+                    <p class="text-xs text-brand-medium font-semibold leading-relaxed text-left">초개인화된 티커 데이터 기반 광고는 일반 광고 대비 5배 이상의 클릭률(CTR)을 달성합니다.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 장표 2: 전체 피드 (Discover - 모든 목업 내용 보존) -->
+        <section id="all-feed">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-20 items-center">
+                <div class="lg:col-span-5 flex justify-center mockup-wrapper">
+                    <div class="w-full max-w-[340px] bg-white rounded-[3.5rem] shadow-2xl border-[12px] border-brand-dark overflow-hidden flex flex-col h-[700px] ring-1 ring-gray-200">
+                        <div class="p-7 border-b bg-white shrink-0">
+                            <div class="flex justify-between items-center mb-8">
+                                <span class="text-xl font-black text-brand-primary">AI My Ticker</span>
+                                <span class="text-2xl">👤</span>
+                            </div>
+                            <div class="flex gap-1 border rounded-2xl p-1 bg-gray-50/50">
+                                <div class="flex-1 text-[10px] text-center font-black bg-white shadow-md rounded-xl py-2.5 text-brand-primary uppercase tracking-tighter">🌍 전체 피드</div>
+                                <div class="flex-1 text-[10px] text-center font-bold py-2.5 text-gray-400 uppercase">📈 My 피드</div>
+                                <div class="flex-1 text-[10px] text-center font-bold py-2.5 text-gray-400 uppercase tracking-tighter">💬 커뮤니티</div>
+                            </div>
+                        </div>
+                        <div class="flex-grow overflow-y-auto no-scrollbar p-7 space-y-10">
+                            <div class="bg-brand-primary/[0.03] rounded-3xl p-5 border border-brand-primary/10">
+                                <p class="text-[10px] font-black text-brand-primary uppercase tracking-widest mb-4">Hot Tickers 🔥</p>
+                                <div class="flex flex-wrap gap-2.5">
+                                    <div class="bg-white shadow-sm border border-gray-100 rounded-xl px-2.5 py-1.5 flex items-center gap-2">
+                                        <span class="text-[10px] font-black">$NVDA</span>
+                                        <span class="text-[9px] font-bold text-green-500">+5.2%</span>
+                                        <button class="w-4 h-4 bg-brand-primary text-white text-[10px] font-black rounded flex items-center justify-center shadow-sm">+</button>
+                                    </div>
+                                    <div class="bg-white shadow-sm border border-gray-100 rounded-xl px-2.5 py-1.5 flex items-center gap-2">
+                                        <span class="text-[10px] font-black">$TSLA</span>
+                                        <span class="text-[9px] font-bold text-red-500">-2.1%</span>
+                                        <button class="w-4 h-4 bg-brand-primary text-white text-[10px] font-black rounded flex items-center justify-center shadow-sm">+</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="space-y-4">
+                                <h5 class="text-sm font-black text-brand-dark leading-snug">엔비디아 블랙웰 공급 이슈 해소... 내년 목표가 상향</h5>
+                                <div class="bg-blue-50/50 rounded-2xl p-4 border border-blue-100 space-y-2">
+                                    <p class="text-[9px] font-black text-brand-primary mb-1 uppercase tracking-tighter">AI Insight</p>
+                                    <p class="text-[10px] text-gray-600 leading-normal font-medium">• 수요 대비 공급 가속화 확인</p>
+                                    <p class="text-[10px] text-gray-600 leading-normal font-medium">• 주요 CSP CAPEX 증액</p>
+                                </div>
+                                <div class="flex items-center gap-4 text-[9px] font-bold text-gray-400">
+                                    <span>👁️ 2.4K</span><span>💬 58</span><span>👍 312</span><span class="ml-auto text-brand-primary font-black">+150P ↗</span>
+                                </div>
+                            </div>
+                            <div class="space-y-4 pt-6 border-t border-gray-50">
+                                <h5 class="text-sm font-black text-brand-dark leading-snug">테슬라 FSD v13 배포 임박, 완전 자율주행 시대 여나?</h5>
+                                <div class="bg-gray-50 rounded-2xl p-4 border border-gray-100 space-y-2">
+                                    <p class="text-[9px] font-black text-brand-medium mb-1 uppercase tracking-tighter">AI Summary</p>
+                                    <p class="text-[10px] text-gray-600 leading-normal font-medium">• 개입 없는 주행 거리 3.5배 증가 예상</p>
+                                </div>
+                                <div class="flex items-center gap-4 text-[9px] font-bold text-gray-400">
+                                    <span>👁️ 1.8K</span><span>💬 24</span><span>👍 128</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="lg:col-span-7 flex flex-col justify-center text-left">
+                    <span class="bg-brand-primary text-white text-xs font-black px-4 py-1.5 rounded-full uppercase mb-8 inline-block tracking-widest shadow-lg shadow-brand-primary/20 w-fit">Phase 1: Discover</span>
+                    <h4 class="text-4xl font-black mb-10 tracking-tight leading-tight">광범위한 시장 탐색과<br><span class="text-brand-primary">실시간 시그널 발견</span></h4>
+                    <div class="space-y-8">
+                        <div class="bg-white p-10 rounded-[2.5rem] shadow-xl border border-gray-100">
+                            <h5 class="text-xl font-black text-brand-dark mb-3">무한 스크롤 형태의 정보 피드</h5>
+                            <p class="text-brand-medium font-semibold leading-relaxed text-left">사용자는 끊임없이 업데이트되는 뉴스핌의 전문 기사를 AI 요약본과 함께 소비합니다. 각 콘텐츠는 조회수와 추천수를 실시간 노출하여 정보의 중요도를 유저 스스로 판단하게 합니다.</p>
+                        </div>
+                        <div class="bg-white p-10 rounded-[2.5rem] shadow-xl border border-gray-100 text-left">
+                            <h5 class="text-xl font-black text-brand-dark mb-3">원클릭 종목 추가 UX</h5>
+                            <p class="text-brand-medium font-semibold leading-relaxed text-left">핫티커 리스트의 '+' 버튼은 검색 없이 즉시 관심 종목을 설정하게 만듭니다. 이는 초기 가입 후 'My 피드'로의 전환을 유도하는 가장 중요한 리텐션 장치입니다.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 장표 3: My 피드 (Personalize - 모든 상세 카드 보존) -->
+        <section id="my-feed">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-20 items-center">
+                <div class="lg:col-span-7 flex flex-col justify-center text-left">
+                    <span class="bg-brand-secondary text-white text-xs font-black px-4 py-1.5 rounded-full uppercase mb-8 inline-block tracking-widest shadow-lg shadow-brand-secondary/20 w-fit">Phase 2: Personalize</span>
+                    <h4 class="text-4xl font-black mb-10 tracking-tight leading-tight">나만을 위한 인텔리전스,<br><span class="text-brand-secondary">My 피드</span></h4>
+                    <div class="space-y-8">
+                        <div class="bg-white p-10 rounded-[2.5rem] shadow-xl border border-gray-100 text-left">
+                            <h5 class="text-xl font-black text-brand-dark mb-3">구독 티커 중심의 고밀도 요약</h5>
+                            <p class="text-brand-medium font-semibold leading-relaxed text-left">전체 시장의 소음을 제거하고, 유저가 구독한 종목들의 실적 시그널, 배당 공시, 핵심 데이터만을 정렬합니다. 바쁜 투자자가 아침 5분 만에 상황을 파악하도록 설계되었습니다.</p>
+                        </div>
+                        <div class="bg-white p-10 rounded-[2.5rem] shadow-xl border border-gray-100 ring-2 ring-brand-secondary/20 text-left">
+                            <h5 class="text-xl font-black text-brand-dark mb-3">초개인화 GAM 광고 (수익화)</h5>
+                            <p class="text-brand-medium font-semibold leading-relaxed text-left text-left">사용자가 관심을 가진 종목($NVDA)을 분석하는 프리미엄 콘텐츠를 피드 중간에 배치합니다. 관심사와 광고의 1:1 대응은 최고 수준의 전환율을 보장합니다.</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="lg:col-span-5 flex justify-center mockup-wrapper">
+                    <div class="w-full max-w-[340px] bg-white rounded-[3.5rem] shadow-2xl border-[12px] border-brand-dark overflow-hidden flex flex-col h-[700px] ring-1 ring-gray-200">
+                        <div class="p-7 border-b bg-white shrink-0">
+                            <div class="flex justify-between items-center mb-8">
+                                <span class="text-xl font-black text-brand-primary">AI My Ticker</span>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-[10px] font-black text-brand-secondary bg-green-50 px-3 py-1 rounded-full uppercase tracking-tighter">3,450P</span>
+                                </div>
+                            </div>
+                            <div class="flex gap-1 border rounded-2xl p-1 bg-gray-50/50">
+                                <div class="flex-1 text-[10px] text-center font-bold py-2 text-gray-400 uppercase tracking-tighter">🌍 전체</div>
+                                <div class="flex-1 text-[10px] text-center font-black bg-white shadow-md rounded-xl py-2 text-brand-secondary uppercase tracking-tighter">📈 My (3)</div>
+                                <div class="flex-1 text-[10px] text-center font-bold py-2 text-gray-400 uppercase tracking-tighter">💬 커뮤</div>
+                            </div>
+                        </div>
+                        <div class="flex-grow overflow-y-auto no-scrollbar p-7 space-y-10">
+                            <!-- 실적 카드 ($NVDA) -->
+                            <div class="space-y-4">
+                                <div class="flex items-center gap-2">
+                                    <span class="bg-brand-secondary text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase">Earnings</span>
+                                    <span class="text-[11px] font-black text-brand-dark">$NVDA 실적 속보</span>
+                                </div>
+                                <div class="bg-white border-2 border-brand-secondary/20 rounded-2xl p-5 shadow-sm text-left">
+                                    <div class="flex justify-between items-end mb-4">
+                                        <p class="text-[10px] font-bold text-gray-400 uppercase tracking-tighter">Actual EPS</p>
+                                        <p class="text-xl font-black text-brand-dark">$0.82 <span class="text-[10px] text-green-500 font-black">▲ 9.3%</span></p>
+                                    </div>
+                                    <div class="h-2 w-full bg-gray-100 rounded-full overflow-hidden">
+                                        <div class="h-full bg-brand-secondary w-[88%]"></div>
+                                    </div>
+                                    <p class="text-[9px] text-gray-400 mt-2 text-right">예상치 $0.75 상회</p>
+                                </div>
+                            </div>
+                            <!-- 광고 배너 -->
+                            <div class="bg-gradient-to-br from-brand-primary to-blue-800 rounded-[2.5rem] p-6 text-white relative shadow-xl shadow-brand-primary/20 text-left">
+                                <span class="absolute top-4 right-5 text-[7px] font-black bg-white/20 px-2 py-1 rounded-full uppercase tracking-widest">Premium GAM</span>
+                                <h6 class="text-sm font-black mb-1 tracking-tight leading-tight text-left">$NVDA 실적 속<br>숨겨진 3가지 기회</h6>
+                                <p class="text-[10px] text-white/70 mb-5 font-medium">뉴스핌 전문 위원의 단독 분석</p>
+                                <button class="w-full bg-white text-brand-primary font-black py-3 rounded-2xl text-[11px] shadow-lg">포인트로 지금 읽기</button>
+                            </div>
+                            <!-- 업데이트 카드 ($TSLA) -->
+                            <div class="space-y-4">
+                                <div class="flex items-center gap-2">
+                                    <span class="bg-brand-primary text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase">Update</span>
+                                    <span class="text-[11px] font-black text-brand-dark">$TSLA 테슬라 핵심 동향</span>
+                                </div>
+                                <div class="bg-gray-50 rounded-2xl p-4 border border-gray-100 space-y-2">
+                                    <p class="text-[9px] font-black text-brand-primary mb-1 uppercase">AI Digest</p>
+                                    <p class="text-[10px] text-gray-600 leading-normal font-medium">• 기가 상하이 생산량 역대 최고치 경신</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 장표 4: 커뮤니티 (Engage - 활발한 다중 게시글 보존) -->
+        <section id="community">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-20 items-center">
+                <div class="lg:col-span-5 flex justify-center mockup-wrapper">
+                    <div class="w-full max-w-[340px] bg-white rounded-[3.5rem] shadow-2xl border-[12px] border-brand-dark overflow-hidden flex flex-col h-[700px] ring-1 ring-gray-200 text-left">
+                        <div class="p-7 border-b bg-white shrink-0 text-left">
+                            <div class="flex justify-between items-center mb-8">
+                                <span class="text-xl font-black text-brand-primary">AI My Ticker</span>
+                                <span class="text-2xl font-black">👤</span>
+                            </div>
+                            <div class="flex gap-1 border rounded-2xl p-1 bg-gray-50/50 text-left text-left">
+                                <div class="flex-1 text-[10px] text-center font-bold py-2.5 text-gray-400 uppercase text-left">🌍 전체</div>
+                                <div class="flex-1 text-[10px] text-center font-bold py-2.5 text-gray-400 uppercase text-left">📈 My</div>
+                                <div class="flex-1 text-[10px] text-center font-black bg-white shadow-md rounded-xl py-2.5 text-brand-accent uppercase text-left">💬 Talk</div>
+                            </div>
+                        </div>
+                        <div class="flex-grow overflow-y-auto no-scrollbar p-7 space-y-6 bg-gray-50/50 text-left">
+                            <button class="w-full bg-brand-accent text-white font-black py-4 rounded-2xl text-[13px] shadow-lg shadow-brand-accent/20 tracking-tighter shrink-0 transition-transform">분석글 작성하고 50P 받기 ✏️</button>
+                            <p class="text-[11px] font-black text-brand-medium uppercase tracking-[0.2em] px-1 text-left">Hot Threads 🗣️</p>
+                            <div class="space-y-4 pb-10 text-left">
+                                <!-- 포스트 1 -->
+                                <div class="p-5 rounded-3xl border border-gray-100 bg-white shadow-sm space-y-3 text-left">
+                                    <div class="flex gap-2 items-center text-left">
+                                        <span class="text-[9px] font-black text-brand-primary bg-blue-50 px-2 py-0.5 rounded-lg">$NVDA</span>
+                                        <span class="text-[11px] font-black text-brand-dark leading-tight">블랙웰 지연 우려, 과장된 듯?</span>
+                                    </div>
+                                    <p class="text-[10px] text-gray-500 leading-relaxed font-medium">현지 공급망 확인 결과 패키징 수율은 이미 정상 궤도입니다. 150불 목표가 여전히 유효해 보이네요.</p>
+                                    <div class="flex gap-4 border-t pt-3 items-center text-left">
+                                        <span class="text-[9px] font-bold text-gray-400">👍 245</span>
+                                        <span class="text-[9px] font-bold text-gray-400">💬 18</span>
+                                        <span class="text-[9px] font-black text-brand-accent ml-auto uppercase tracking-tighter">Best Post</span>
+                                    </div>
+                                </div>
+                                <!-- 포스트 2 -->
+                                <div class="p-5 rounded-3xl border border-gray-100 bg-white shadow-sm space-y-3 text-left">
+                                    <div class="flex gap-2 items-center">
+                                        <span class="text-[9px] font-black text-brand-secondary bg-green-50 px-2 py-0.5 rounded-lg">$TSLA</span>
+                                        <span class="text-[11px] font-black text-brand-dark leading-tight">FSD v13 주행 소감 공유합니다</span>
+                                    </div>
+                                    <p class="text-[10px] text-gray-500 leading-relaxed font-medium">개입 빈도가 확실히 줄었네요. 특히 좌회전 판단력이 비약적으로 좋아졌습니다.</p>
+                                    <div class="flex gap-4 border-t pt-3 items-center">
+                                        <span class="text-[9px] font-bold text-gray-400 text-left">👍 182</span>
+                                        <span class="text-[9px] font-bold text-gray-400 text-left">💬 42</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="lg:col-span-7 flex flex-col justify-center text-left text-left">
+                    <span class="bg-brand-accent text-white text-xs font-black px-4 py-1.5 rounded-full uppercase mb-8 inline-block tracking-widest shadow-lg shadow-brand-accent/20 w-fit text-left">Phase 3: Engage</span>
+                    <h4 class="text-4xl font-black mb-10 tracking-tight leading-tight text-left">검증된 투자자들의<br><span class="text-brand-accent">수익형 집단지성</span></h4>
+                    <div class="space-y-8 text-left">
+                        <div class="bg-white p-10 rounded-[2.5rem] shadow-xl border border-gray-100 text-left text-left">
+                            <h5 class="text-xl font-black text-brand-dark mb-3 text-left">종목별 수직적 토론 (UGC)</h5>
+                            <p class="text-brand-medium font-semibold leading-relaxed text-left">각 티커(Ticker)별 전문 토론방을 통해 고관여 유저들의 정보를 축적합니다. 단순 잡담을 넘어 AI 분석에 현장감을 더하는 채널이 됩니다.</p>
+                        </div>
+                        <div class="bg-white p-10 rounded-[2.5rem] shadow-xl border border-gray-100 text-left">
+                            <h5 class="text-xl font-black text-brand-dark mb-3 text-left">활동 지수와 보상 순환</h5>
+                            <p class="text-brand-medium font-semibold leading-relaxed text-left">양질의 정보를 공유하는 유저에게 포인트를 지급하여 '정보 생산 - 보상 - 유료 전환'의 선순환을 완성합니다.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 장표 5: 수익화 구조 분석 -->
+        <section id="monetization" class="pb-40">
+            <div class="max-w-4xl mb-16 text-left">
+                <h2 class="text-sm font-black text-brand-primary uppercase tracking-[0.4em] mb-4 text-left">04. Monetization Strategy</h2>
+                <h3 class="text-5xl font-extrabold text-brand-dark mb-10 leading-[1.15] tracking-tight">데이터의 가치를<br><span class="gradient-text">비즈니스 수익</span>으로 환산하다</h3>
+            </div>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-24 items-center">
+                <div class="chart-container text-left"><canvas id="revenueChart"></canvas></div>
+                <div class="space-y-8 text-left text-left">
+                    <div class="bg-white p-10 rounded-[2.5rem] border-l-[12px] border-yellow-400 shadow-xl text-left">
+                        <h4 class="text-2xl font-black text-brand-dark mb-3 text-left">네이티브 트래픽 광고 (30%)</h4>
+                        <p class="text-brand-medium font-semibold leading-relaxed text-left">전체 피드와 커뮤니티의 트래픽을 기반으로 한 디스플레이 광고. 금융 상품 마케팅에 최적화된 도달률을 제공합니다.</p>
+                    </div>
+                    <div class="bg-white p-10 rounded-[2.5rem] border-l-[12px] border-brand-primary shadow-xl text-left">
+                        <h4 class="text-2xl font-black text-brand-dark mb-3 text-left">초개인화 타겟 광고 (50%)</h4>
+                        <p class="text-brand-medium font-semibold leading-relaxed text-left">My 피드에서 유저의 구독 종목과 연계된 프리미엄 분석 광고를 추천합니다. 정보로 인식되어 압도적인 결제 전환을 이끕니다.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 보고서 푸터 (화면용) -->
+    <footer class="bg-brand-dark text-white py-24 px-6 text-left print:hidden">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-16">
+            <div class="text-left text-left">
+                <h2 class="text-4xl font-black text-brand-primary mb-4 tracking-tighter">AI My Ticker</h2>
+                <p class="text-sm text-gray-400 font-bold uppercase tracking-[0.4em] mb-1">NewsPim Intelligent Investment Ecosystem</p>
+                <p class="text-xs text-gray-500 text-left">The next-generation standard for individual investors.</p>
+            </div>
+            <div class="text-left md:text-right space-y-3">
+                <p class="text-[11px] text-gray-500 font-black mb-4 uppercase tracking-widest text-right">Confidential Proposal v15.1 Final</p>
+                <p class="text-xl font-black mb-1 text-right">오경진 (디지털마케팅팀)</p>
+                <p class="text-xs text-gray-400 font-bold uppercase text-right">© 2026 AI My Ticker Platform Project.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const revenueCtx = document.getElementById('revenueChart').getContext('2d');
+            const rawLabels = ['트래픽 기반 광고', '초개인화 타겟 광고', '유료 구독 전환'];
+            const wrapLabel = (l) => l.length > 10 ? [l.slice(0, 10), l.slice(10)] : l;
+
+            new Chart(revenueCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: rawLabels.map(wrapLabel),
+                    datasets: [{
+                        data: [30, 50, 20],
+                        backgroundColor: ['#FACC15', '#0052FF', '#00C49F'],
+                        borderColor: '#FFFFFF',
+                        borderWidth: 10,
+                        hoverOffset: 30
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { font: { size: 14, weight: '900', family: 'Pretendard' }, color: '#0F172A', padding: 40, boxWidth: 15 }
+                        },
+                        tooltip: { padding: 20, backgroundColor: '#0F172A', titleFont: { size: 16, weight: '900' }, bodyFont: { size: 14, weight: '600' } }
+                    },
+                    cutout: '72%'
+                }
+            });
+        });
+    </script>
+</body>
+</html>
